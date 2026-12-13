@@ -1,0 +1,132 @@
+classDiagram
+direction TB
+%% MODULE 05 - PHARMACY AND INVENTORY (revised)   Owner: Member 4
+
+%% ---------- Entities ----------
+class Medication {
+  -String id
+  -String name
+  -String category
+  -BigDecimal unitPrice
+}
+class StockItem {
+  -int quantity
+  -int reorderLevel
+  +hasEnough(int) boolean
+  +deduct(int) void
+  +add(int) void
+  +setReorderLevel(int) void
+  +getStockStatus() StockStatus
+}
+class StockStatus {
+  <<enumeration>>
+  IN_STOCK
+  LOW_STOCK
+  OUT_OF_STOCK
+}
+class Inventory {
+  -Map~String, StockItem~ stockByMedicationId
+  +addMedication(Medication, int initialQty, int reorderLevel) StockItem
+  +findStock(Medication) Optional~StockItem~
+  +getAvailableQuantity(Medication) int
+  +addStock(Medication, int) void
+  +dispense(Medication, int) void
+  +getAllStock() List~StockItem~
+  +getLowStockItems() List~StockItem~
+  +reload(List~StockItem~) void
+  +addObserver(Observer~InventoryEvent~) void
+}
+class DispenseRecord {
+  -String id
+  -Prescription prescription
+  -Medication medication
+  -Pharmacist pharmacist
+  -int quantity
+  -LocalDateTime dispensedAt
+  -String note
+}
+
+%% ---------- Events (Observer pattern) ----------
+class InventoryEvent {
+  -InventoryEventType type
+  -StockItem item
+  -LocalDateTime timestamp
+  +getDescription() String
+}
+class InventoryEventType {
+  <<enumeration>>
+  STOCK_ADDED
+  DISPENSED
+  LOW_STOCK
+  OUT_OF_STOCK
+}
+
+%% ---------- Services ----------
+class DispensingOperations {
+  <<interface>>
+  +getOpenPrescriptions() List~Prescription~
+  +getAvailability(Prescription) Map~PrescriptionItem, Integer~
+  +dispense(Prescription, Pharmacist) List~DispenseRecord~
+  +dispenseItem(Prescription, PrescriptionItem, int quantity, Pharmacist) DispenseRecord
+  +reject(Prescription, String reason) void
+}
+class DispensingService
+class InventoryService {
+  +addMedication(String name, String category, BigDecimal price, int initialQty, int reorderLevel) Medication
+  +addStock(Medication, int) void
+  +setReorderLevel(Medication, int) void
+  +getAllStock() List~StockItem~
+  +getLowStockItems() List~StockItem~
+  +addObserver(Observer~InventoryEvent~) void
+}
+
+%% ---------- Name-only boxes (other modules) ----------
+class Prescription
+class PrescriptionItem
+class Pharmacist
+class InventoryRepository { <<interface>> }
+class PrescriptionRepository { <<interface>> }
+class IdGenerator { <<interface>> }
+class TransactionManager
+class Observer~E~ { <<interface>> }
+class DomainEvent { <<interface>> }
+
+%% ---------- Relationships ----------
+Inventory "1" *-- "0..*" StockItem
+StockItem "1" --> "1" Medication
+StockItem ..> StockStatus
+StockItem ..> InsufficientStockException : throws
+Inventory ..> InsufficientStockException : throws
+Inventory ..> InventoryEvent : publishes
+Inventory ..> Observer : notifies
+InventoryEvent --> InventoryEventType
+InventoryEvent --> StockItem
+DomainEvent <|.. InventoryEvent
+
+DispenseRecord "*" --> "1" Prescription
+DispenseRecord "*" --> "1" Medication
+DispenseRecord "*" --> "1" Pharmacist : dispensed by
+
+DispensingOperations <|.. DispensingService
+DispensingService --> Inventory
+DispensingService ..> DispenseRecord : creates
+DispensingService ..> Prescription : updates
+DispensingService ..> InventoryRepository
+DispensingService ..> PrescriptionRepository
+DispensingService ..> IdGenerator
+DispensingService ..> TransactionManager
+DispensingService ..> InsufficientStockException : throws
+DispensingService ..> BusinessRuleException : prescription not open
+DispensingService ..> InvalidDataException : quantity not positive
+
+InventoryService --> Inventory
+InventoryService ..> InventoryRepository
+InventoryService ..> IdGenerator
+InventoryService ..> TransactionManager
+InventoryService ..> InvalidDataException : throws
+
+note for Inventory "One shared Inventory object, created in HospitalApp and given to both services. dispense() and StockItem.deduct() are synchronized: check and deduct are one step. Throws InsufficientStockException (Only 5 available, 8 requested). Has no repository dependency: services save it. reload() puts the saved stock back after a failed save"
+note for DispensingService "dispense(): inside ONE transaction, for each open item takes min(remaining, available), deducts stock, calls prescription.recordDispensed, saves a DispenseRecord. Partial fulfillment happens here. If nothing at all is available it throws InsufficientStockException. dispenseItem(): pharmacist chooses the quantity, strict. If the save fails: inventory.reload() then SaveFailedException"
+note for InventoryService "Inferred class: PDF asks the pharmacist to manage inventory (add stock, add medication, reorder level). Kept apart from dispensing so each class has one job. Permission: MANAGE_INVENTORY (checked by HospitalFacade)"
+note for InventoryEvent "Observer pattern. LOW_STOCK when quantity is at or below reorderLevel, OUT_OF_STOCK at 0. The GUI uses events only as a signal to re-read the data. Needs SwingUtilities.invokeLater"
+note for StockItem "Status: quantity = 0 is OUT_OF_STOCK, quantity <= reorderLevel is LOW_STOCK, otherwise IN_STOCK"

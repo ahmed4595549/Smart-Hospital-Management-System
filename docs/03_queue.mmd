@@ -1,0 +1,130 @@
+classDiagram
+direction TB
+%% MODULE 03 - QUEUE (Strategy and Observer, revised)   Owner: Member 3
+
+%% ---------- Enums ----------
+class Priority {
+  <<enumeration>>
+  NORMAL
+  HIGH
+  URGENT
+}
+class QueueStatus {
+  <<enumeration>>
+  WAITING
+  CALLED
+  IN_CONSULTATION
+  DONE
+  NO_SHOW
+}
+
+%% ---------- Entities ----------
+class QueueEntry {
+  -String token
+  -Appointment appointment
+  -Priority priority
+  -QueueStatus status
+  -LocalDateTime checkInTime
+  -int callAttempts
+  +getDoctor() Doctor
+  +markCalled() void
+  +returnToWaiting() void
+  +markNoShow() void
+  +startConsultation() void
+  +finish() void
+  +getWaitMinutes() long
+}
+class PatientQueue {
+  -int maxCallAttempts
+  -List~QueueEntry~ entries
+  +enqueue(QueueEntry) void
+  +callNext() Optional~QueueEntry~
+  +handleNoResponse(QueueEntry) void
+  +getWaiting() List~QueueEntry~
+  +getAll() List~QueueEntry~
+}
+
+%% ---------- Strategy pattern ----------
+class QueueOrderingStrategy {
+  <<interface>>
+  +selectNext(List~QueueEntry~ waiting) Optional~QueueEntry~
+}
+class PriorityFirstStrategy
+class FifoStrategy
+
+%% ---------- Service ----------
+class TokenGenerator {
+  +nextToken() String
+}
+class QueueService {
+  -Map~String, PatientQueue~ queuesByDoctorId
+  -List~Observer~QueueEvent~~ observers
+  +checkIn(Appointment, Priority) QueueEntry
+  +callNext(Doctor) Optional~QueueEntry~
+  +reportNoResponse(QueueEntry) void
+  +startConsultation(Appointment) void
+  +finishConsultation(Appointment) void
+  +getQueue(Doctor) List~QueueEntry~
+  +getWaiting(Doctor) List~QueueEntry~
+  +getAllWaiting() List~QueueEntry~
+  +addObserver(Observer~QueueEvent~) void
+}
+
+%% ---------- Observer pattern events ----------
+class QueueEvent {
+  -QueueEventType type
+  -QueueEntry entry
+  -LocalDateTime timestamp
+  +getDescription() String
+}
+class QueueEventType {
+  <<enumeration>>
+  ENQUEUED
+  CALLED
+  NO_RESPONSE
+  NO_SHOW
+  STARTED
+  DONE
+}
+
+%% ---------- Name-only boxes (other modules) ----------
+class Appointment
+class Doctor
+class AppointmentService
+class TransactionManager
+class IdGenerator { <<interface>> }
+class QueueRepository { <<interface>> }
+class Observer~E~ { <<interface>> }
+class DomainEvent { <<interface>> }
+
+%% ---------- Relationships ----------
+QueueEntry "0..1" --> "1" Appointment : for
+QueueEntry --> Priority
+QueueEntry --> QueueStatus
+QueueEntry ..> InvalidStatusTransitionException : throws
+
+QueueOrderingStrategy <|.. PriorityFirstStrategy
+QueueOrderingStrategy <|.. FifoStrategy
+PatientQueue "1" *-- "0..*" QueueEntry
+PatientQueue --> QueueOrderingStrategy : uses
+
+QueueService "1" *-- "0..*" PatientQueue : one per doctor
+QueueService ..> TokenGenerator
+TokenGenerator ..> IdGenerator
+QueueService ..> AppointmentService : changes appointment status
+QueueService ..> QueueRepository
+QueueService ..> TransactionManager
+QueueService ..> QueueEvent : publishes
+QueueService ..> Observer : notifies
+QueueService ..> BusinessRuleException : not today's appointment
+
+QueueEvent --> QueueEventType
+QueueEvent --> QueueEntry
+DomainEvent <|.. QueueEvent
+
+note for QueueOrderingStrategy "Strategy pattern. Gets WAITING entries in queue order. FifoStrategy: first one. PriorityFirstStrategy: highest Priority, ties go to the earlier one. Swap the rule without touching PatientQueue"
+note for PatientQueue "All public methods are synchronized. One queue per doctor, rebuilt from today's saved entries at startup. maxCallAttempts = 3"
+note for QueueEntry "Status flow:\nWAITING to CALLED to IN_CONSULTATION to DONE\nCALLED to WAITING (no response, moved to the back of the queue)\nCALLED to NO_SHOW (3rd failed call)\nAny other change throws InvalidStatusTransitionException"
+note for QueueService "checkIn: appointment must be today. Appointment becomes CHECKED_IN and the entry is saved in ONE transaction. Empty queue is normal: callNext returns Optional.empty(). After the 3rd failed call: entry NO_SHOW plus appointment NO_SHOW. startConsultation and finishConsultation update entry AND appointment together"
+note for QueueEvent "Observer pattern. Events are published AFTER the data is saved. Observers (QueueScreen, ActivityLog) must use SwingUtilities.invokeLater for GUI updates"
+note for TokenGenerator "Token = IdGenerator prefix Q, for example Q-0001. It is the primary key of queue_entries.txt"

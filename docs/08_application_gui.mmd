@@ -1,0 +1,270 @@
+classDiagram
+direction TB
+%% MODULE 08 - APPLICATION LAYER AND GUI (Facade, revised)   Owner: Member 1
+
+%% ================= Application =================
+class HospitalApp {
+  +main(String[] args)$ void
+  -buildDependencies() void
+}
+class SeedData {
+  +seedIfFirstRun() void
+}
+class HospitalFacade {
+  -Session session
+  +login(String username, String password) Session
+  +logout() void
+  +getSession() Session
+  +registerPatient(Patient) void
+  +searchPatients(PatientSearchCriteria) List~Patient~
+  +getPatientHistory(Patient) MedicalRecord
+  +bookAppointment(Patient, Doctor, LocalDate, LocalTime, String) Appointment
+  +cancelAppointment(Appointment) void
+  +getAvailableSlots(Doctor, LocalDate) List~TimeSlot~
+  +checkInPatient(Appointment, Priority) QueueEntry
+  +callNextPatient() Optional~QueueEntry~
+  +reportNoResponse(QueueEntry) void
+  +addQueueObserver(Observer~QueueEvent~) void
+  +startConsultation(Appointment) Consultation
+  +completeConsultation(Consultation) void
+  +dispensePrescription(Prescription) List~DispenseRecord~
+  +addStock(Medication, int) void
+  +addInventoryObserver(Observer~InventoryEvent~) void
+  +generateInvoice(Consultation) Invoice
+  +recordPayment(PaymentRequest) Payment
+  +getDashboard(LocalDate) DashboardSummary
+  +runReport(String name, ReportCriteria) ReportResult
+}
+class DashboardService {
+  +getSummary(LocalDate) DashboardSummary
+  +getWeeklyStats(LocalDate weekStart) List~DailyStat~
+  +getRecentActivity(int count) List~ActivityEntry~
+}
+class DashboardSummary {
+  -int registeredPatients
+  -int appointmentsToday
+  -int waitingPatients
+  -int completedConsultations
+  -int cancellations
+  -BigDecimal revenueToday
+  -double averageWaitMinutes
+}
+class DailyStat {
+  -LocalDate date
+  -int totalVisits
+  -int completedVisits
+}
+
+%% ================= Reports (Open/Closed) =================
+class Report {
+  <<interface>>
+  +getName() String
+  +generate(ReportCriteria) ReportResult
+}
+class DailyAppointmentsReport
+class RevenueReport
+class DoctorWorkloadReport
+class LowStockReport
+class ReportCriteria {
+  -LocalDate from
+  -LocalDate to
+  -Doctor doctor
+  -Department department
+}
+class ReportResult {
+  -String title
+  -List~String~ columns
+  -List~List~String~~ rows
+}
+class ReportService {
+  -Map~String, Report~ reports
+  +register(Report) void
+  +run(String name, ReportCriteria) ReportResult
+  +getReportNames() List~String~
+}
+
+%% ================= GUI =================
+class Theme {
+  +NAVY Color$
+  +TEAL Color$
+  +BACKGROUND Color$
+  +fontTitle() Font$
+  +fontBody() Font$
+}
+class Screen {
+  <<interface>>
+  +getTitle() String
+  +getRequiredPermission() Permission
+  +getPanel() JPanel
+  +refresh() void
+}
+class MainFrame {
+  -CardLayout cards
+  +showScreen(Screen) void
+  +onLogin(Session) void
+  +logout() void
+}
+class NavigationMenu {
+  +buildFor(Session, List~Screen~) void
+}
+class LoginScreen
+class DashboardScreen
+class PatientsScreen
+class DoctorsDepartmentsScreen
+class AppointmentsScreen
+class QueueScreen
+class ConsultationScreen
+class PharmacyScreen
+class BillingScreen
+class ReportsScreen
+class Notifier {
+  <<interface>>
+  +showSuccess(String) void
+  +showWarning(String) void
+  +showError(String) void
+  +confirm(String) boolean
+}
+class SwingNotifier
+class ErrorHandler {
+  +handle(Component parent, Exception) void
+}
+class PatientTableModel
+class AppointmentTableModel
+class QueueTableModel
+class InventoryTableModel
+class InvoiceTableModel
+class ReportTableModel
+class StatCard
+class StatusBadge
+class BarChartPanel
+class StyledButton
+class FormField
+
+%% ---------- Name-only boxes (other modules) ----------
+class Session
+class Permission { <<enumeration>> }
+class ActivityLog
+class ActivityEntry
+class TransactionManager
+class PatientOperations { <<interface>> }
+class AppointmentOperations { <<interface>> }
+class BillingOperations { <<interface>> }
+class DispensingOperations { <<interface>> }
+class QueueService
+class ConsultationService
+class DoctorService
+class DepartmentService
+class UserService
+class InventoryService
+class BillingService
+class Observer~E~ { <<interface>> }
+class HospitalException { <<exception>> }
+
+%% ---------- Application relationships ----------
+HospitalApp ..> HospitalFacade : creates
+HospitalApp ..> MainFrame : creates
+HospitalApp ..> SeedData : runs once
+HospitalApp ..> TransactionManager : recoverIfNeeded()
+HospitalApp ..> ReportService : registers the reports
+HospitalApp ..> ActivityLog : subscribes it to the events
+SeedData ..> UserService
+SeedData ..> DepartmentService
+SeedData ..> DoctorService
+SeedData ..> InventoryService
+
+HospitalFacade --> PatientOperations
+HospitalFacade --> AppointmentOperations
+HospitalFacade --> BillingOperations
+HospitalFacade --> DispensingOperations
+HospitalFacade --> QueueService
+HospitalFacade --> ConsultationService
+HospitalFacade --> DoctorService
+HospitalFacade --> DepartmentService
+HospitalFacade --> UserService
+HospitalFacade --> InventoryService
+HospitalFacade --> DashboardService
+HospitalFacade --> ReportService
+HospitalFacade --> Session : current user
+HospitalFacade ..> AuthorizedPatientService : wraps at login
+HospitalFacade ..> AuthorizedAppointmentService : wraps at login
+HospitalFacade ..> AuthorizedBillingService : wraps at login
+HospitalFacade ..> AuthorizedDispensingService : wraps at login
+HospitalFacade ..> AuthService : login
+
+DashboardService ..> DashboardSummary
+DashboardService ..> DailyStat
+DashboardService ..> ActivityLog
+DashboardService ..> QueueService
+DashboardService ..> BillingService
+ActivityLog "1" *-- "0..*" ActivityEntry
+
+Report <|.. DailyAppointmentsReport
+Report <|.. RevenueReport
+Report <|.. DoctorWorkloadReport
+Report <|.. LowStockReport
+ReportService "1" o-- "0..*" Report
+Report ..> ReportCriteria
+Report ..> ReportResult
+ReportService ..> ReportResult
+
+%% ---------- GUI relationships ----------
+Screen <|.. LoginScreen
+Screen <|.. DashboardScreen
+Screen <|.. PatientsScreen
+Screen <|.. DoctorsDepartmentsScreen
+Screen <|.. AppointmentsScreen
+Screen <|.. QueueScreen
+Screen <|.. ConsultationScreen
+Screen <|.. PharmacyScreen
+Screen <|.. BillingScreen
+Screen <|.. ReportsScreen
+
+MainFrame "1" o-- "1..*" Screen
+MainFrame --> NavigationMenu
+MainFrame --> Session
+NavigationMenu ..> Screen
+NavigationMenu ..> Permission : filters by role
+Screen ..> Permission
+Screen ..> Theme : all screens use
+
+LoginScreen --> HospitalFacade
+DashboardScreen --> HospitalFacade
+PatientsScreen --> HospitalFacade
+DoctorsDepartmentsScreen --> HospitalFacade
+AppointmentsScreen --> HospitalFacade
+QueueScreen --> HospitalFacade
+ConsultationScreen --> HospitalFacade
+PharmacyScreen --> HospitalFacade
+BillingScreen --> HospitalFacade
+ReportsScreen --> HospitalFacade
+
+QueueScreen ..|> Observer : observes QueueEvent
+PharmacyScreen ..|> Observer : observes InventoryEvent
+
+Notifier <|.. SwingNotifier
+ErrorHandler --> Notifier
+ErrorHandler ..> HospitalException : maps to warning or error
+Screen ..> ErrorHandler
+Screen ..> Notifier
+
+PatientsScreen ..> PatientTableModel
+AppointmentsScreen ..> AppointmentTableModel
+QueueScreen ..> QueueTableModel
+PharmacyScreen ..> InventoryTableModel
+BillingScreen ..> InvoiceTableModel
+ReportsScreen ..> ReportTableModel
+DashboardScreen ..> StatCard
+DashboardScreen ..> BarChartPanel
+Screen ..> StatusBadge : wherever a status is shown
+Screen ..> StyledButton
+Screen ..> FormField
+
+note for HospitalApp "Composition root. No Singleton. Order: FileDataStore, TransactionManager.recoverIfNeeded(), IdGenerator, repositories (load and check data, register them in TransactionManager), validators, PasswordHasher, one shared Inventory, services, ActivityLog, ReportService, HospitalFacade, SeedData, then MainFrame on the Event Dispatch Thread. A startup failure shows an error dialog and exits"
+note for HospitalFacade "Facade pattern: the only thing the GUI knows. Every method = permission check, then delegate to one service. No business rules here. login() asks AuthService for the Session and builds the 4 Authorized proxies for it. For services without a proxy the facade calls session.require(permission) first. callNextPatient() uses the logged-in Doctor, so a doctor can only call from their own queue. The list shows the main operations, the others follow the same pattern"
+note for SeedData "Runs only if users.txt has no users. Creates fictional demo departments, doctors, staff and medications through the services, so passwords are hashed. Demo logins are written in the README and must be changed for real use"
+note for ReportService "Open/Closed: a new report = a new class + one register() call in HospitalApp. Reports read data through repositories and services. Permission VIEW_REPORTS"
+note for DashboardService "Counts come from repositories and services, so the numbers are real. The dashboard is refreshed when it is shown and by a Refresh button"
+note for Screen "Screens only call HospitalFacade. They never use repositories or files. Long operations run in a SwingWorker, and every table, form and dialog update happens on the Event Dispatch Thread"
+note for QueueScreen "Observer pattern: registers with facade.addQueueObserver and refreshes inside SwingUtilities.invokeLater. In Java the facade parameter is Observer of ? super QueueEvent so ActivityLog can also listen"
+note for ErrorHandler "Business, validation, not found and unauthorized exceptions give a warning dialog. Persistence exceptions and unknown errors give an error dialog with a safe message. No stack trace, password or hash is shown"
+note for MainFrame "CardLayout switches the screens. LoginScreen gets a callback from MainFrame: after a good login MainFrame.onLogin(session) builds the menu"

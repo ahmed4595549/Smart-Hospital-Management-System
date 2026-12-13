@@ -1,0 +1,191 @@
+classDiagram
+direction TB
+%% MODULE 06 - BILLING AND PAYMENTS (Strategy and Builder, revised)   Owner: Member 4
+
+%% ---------- Entities ----------
+class Invoice {
+  -String id
+  -Patient patient
+  -Consultation consultation
+  -LocalDate issueDate
+  -DiscountPolicy discount
+  -List~InvoiceItem~ items
+  -List~Payment~ payments
+  +addItem(InvoiceItem) void
+  +replaceItemsOfType(ItemType, List~InvoiceItem~) void
+  +applyDiscount(DiscountPolicy) void
+  +getSubtotal() BigDecimal
+  +getDiscountAmount() BigDecimal
+  +getTotal() BigDecimal
+  +getPaidAmount() BigDecimal
+  +getRemainingBalance() BigDecimal
+  +getStatus() InvoiceStatus
+  +recordPayment(Payment) void
+  +getPaymentHistory() List~Payment~
+}
+class InvoiceStatus {
+  <<enumeration>>
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+}
+class InvoiceItem {
+  -ItemType type
+  -String description
+  -int quantity
+  -BigDecimal unitPrice
+  +getAmount() BigDecimal
+  +forMedication(DispenseRecord)$ InvoiceItem
+}
+class ItemType {
+  <<enumeration>>
+  CONSULTATION
+  TEST
+  MEDICATION
+  SERVICE
+}
+class Payment {
+  -String id
+  -Accountant receivedBy
+  -BigDecimal amount
+  -PaymentMethod method
+  -LocalDateTime paidAt
+}
+class PaymentMethod {
+  <<enumeration>>
+  CASH
+  CARD
+  TRANSFER
+}
+class PaymentRequest {
+  -String invoiceId
+  -BigDecimal amount
+  -PaymentMethod method
+}
+
+%% ---------- Strategy pattern: discounts ----------
+class DiscountPolicy {
+  <<interface>>
+  +calculate(BigDecimal subtotal) BigDecimal
+  +getType() DiscountType
+  +getValue() BigDecimal
+  +describe() String
+}
+class DiscountType {
+  <<enumeration>>
+  NONE
+  PERCENTAGE
+  FIXED
+}
+class NoDiscount
+class PercentageDiscount {
+  -BigDecimal percent
+}
+class FixedAmountDiscount {
+  -BigDecimal amount
+}
+
+%% ---------- Builder pattern ----------
+class InvoiceBuilder {
+  +withId(String) InvoiceBuilder
+  +forPatient(Patient) InvoiceBuilder
+  +forConsultation(Consultation) InvoiceBuilder
+  +addConsultationFee(Doctor) InvoiceBuilder
+  +addTests(List~TestRequest~) InvoiceBuilder
+  +addMedications(List~DispenseRecord~) InvoiceBuilder
+  +addService(String, BigDecimal) InvoiceBuilder
+  +withDiscount(DiscountPolicy) InvoiceBuilder
+  +build() Invoice
+}
+
+%% ---------- Services ----------
+class BillingOperations {
+  <<interface>>
+  +generateInvoice(Consultation) Invoice
+  +addServiceToInvoice(Invoice, String, BigDecimal) void
+  +refreshMedicationCharges(Invoice) void
+  +applyDiscount(Invoice, DiscountPolicy) void
+  +recordPayment(PaymentRequest, Accountant) Payment
+  +getInvoicesFor(Patient) List~Invoice~
+  +getUnpaidInvoices() List~Invoice~
+  +getRevenue(LocalDate from, LocalDate to) BigDecimal
+}
+class BillingService {
+  +addObserver(Observer~BillingEvent~) void
+}
+class PaymentValidator
+class BillingEvent {
+  -BillingEventType type
+  -Invoice invoice
+  -LocalDateTime timestamp
+  +getDescription() String
+}
+class BillingEventType {
+  <<enumeration>>
+  INVOICE_CREATED
+  PAYMENT_RECEIVED
+}
+
+%% ---------- Name-only boxes (other modules) ----------
+class Patient
+class Doctor
+class Accountant
+class Consultation
+class TestRequest
+class DispenseRecord
+class InvoiceRepository { <<interface>> }
+class PrescriptionRepository { <<interface>> }
+class IdGenerator { <<interface>> }
+class TransactionManager
+class Observer~E~ { <<interface>> }
+class DomainEvent { <<interface>> }
+class Validator~T~ { <<interface>> }
+
+%% ---------- Relationships ----------
+Invoice "*" --> "1" Patient
+Invoice "*" --> "0..1" Consultation
+Invoice "1" *-- "1..*" InvoiceItem
+Invoice "1" *-- "0..*" Payment
+Invoice "1" --> "1" DiscountPolicy : current discount
+Invoice ..> InvoiceStatus
+Invoice ..> InvalidPaymentException : throws
+Invoice ..> BusinessRuleException : discount or items below paid amount
+InvoiceItem --> ItemType
+Payment --> PaymentMethod
+Payment "*" --> "1" Accountant : received by
+PaymentRequest --> PaymentMethod
+
+DiscountPolicy <|.. NoDiscount
+DiscountPolicy <|.. PercentageDiscount
+DiscountPolicy <|.. FixedAmountDiscount
+DiscountPolicy ..> DiscountType
+
+InvoiceBuilder ..> Invoice : builds
+InvoiceBuilder ..> InvoiceItem : creates
+InvoiceBuilder ..> TestRequest
+InvoiceBuilder ..> DispenseRecord
+InvoiceBuilder ..> Doctor
+
+Validator <|.. PaymentValidator : validates PaymentRequest
+
+BillingOperations <|.. BillingService
+BillingService ..> InvoiceBuilder
+BillingService ..> PaymentValidator
+BillingService ..> InvoiceRepository
+BillingService ..> PrescriptionRepository : dispense records
+BillingService ..> IdGenerator
+BillingService ..> TransactionManager
+BillingService ..> BillingEvent : publishes
+BillingService ..> Observer : notifies
+BillingService ..> InvalidPaymentException : throws
+BillingService ..> InvalidDataException : throws
+BillingService ..> BusinessRuleException : throws
+BillingEvent --> BillingEventType
+BillingEvent --> Invoice
+DomainEvent <|.. BillingEvent
+
+note for Invoice "Status is calculated, never stored: remaining = 0 is PAID, paid = 0 is UNPAID, otherwise PARTIALLY_PAID. recordPayment is synchronized: it checks 0 < amount <= remaining and adds the payment as one step (InvalidPaymentException otherwise). Money is BigDecimal, scale 2, HALF_UP"
+note for DiscountPolicy "Strategy pattern: a new discount = a new class. calculate() never returns more than the subtotal. File stores getType() and getValue(); InvoiceSerializer rebuilds the right class"
+note for InvoiceBuilder "Builder pattern: an invoice is made of fee, tests, medications and services. build() needs id and patient"
+note for BillingService "generateInvoice: consultation must be completed and have no invoice yet. Id example INV-2026-0001 = nextId with the year. recordPayment: inside a transaction it loads the invoice by request.invoiceId, so it always works on the saved copy. refreshMedicationCharges: replaces MEDICATION items with the current DispenseRecords, so it can be repeated safely. applyDiscount and refresh are refused if the new total would be below the amount already paid"
+note for PaymentValidator "Form check only: invoiceId, amount and method are present. The rule 0 < amount <= remaining belongs to Invoice, so it is written once"

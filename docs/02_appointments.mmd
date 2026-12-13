@@ -1,0 +1,134 @@
+classDiagram
+direction TB
+%% MODULE 02 - APPOINTMENTS (State pattern, revised)   Owner: Member 2
+
+%% ---------- Entity ----------
+class Appointment {
+  -String id
+  -LocalDate date
+  -LocalTime startTime
+  -LocalTime endTime
+  -String reason
+  -AppointmentState state
+  +getStatus() AppointmentStatus
+  +getSlot() TimeSlot
+  +occupiesSlot() boolean
+  +canCheckIn() boolean
+  +canCancel() boolean
+  +canReschedule() boolean
+  +checkIn() void
+  +startConsultation() void
+  +complete() void
+  +cancel() void
+  +markNoShow() void
+  +reschedule(LocalDate, LocalTime start, LocalTime end) void
+}
+class AppointmentStatus {
+  <<enumeration>>
+  BOOKED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+class TimeSlot {
+  -LocalDate date
+  -LocalTime start
+  -LocalTime end
+  -boolean available
+  +overlaps(TimeSlot) boolean
+}
+
+%% ---------- State pattern ----------
+class AppointmentState {
+  <<interface>>
+  +getStatus() AppointmentStatus
+  +checkIn() AppointmentState
+  +startConsultation() AppointmentState
+  +complete() AppointmentState
+  +cancel() AppointmentState
+  +markNoShow() AppointmentState
+  +canCheckIn() boolean
+  +canCancel() boolean
+  +canReschedule() boolean
+}
+class BaseAppointmentState {
+  <<abstract>>
+  #illegal(String action) InvalidStatusTransitionException
+}
+class BookedState
+class CheckedInState
+class InProgressState
+class CompletedState
+class CancelledState
+class NoShowState
+class AppointmentStateFactory {
+  +fromStatus(AppointmentStatus) AppointmentState$
+}
+
+%% ---------- Service ----------
+class AppointmentOperations {
+  <<interface>>
+  +book(Patient, Doctor, LocalDate, LocalTime start, String reason) Appointment
+  +reschedule(Appointment, LocalDate, LocalTime start) void
+  +cancel(Appointment) void
+  +getAvailableSlots(Doctor, LocalDate) List~TimeSlot~
+  +getDoctorSchedule(Doctor, LocalDate) List~Appointment~
+  +getWeeklySchedule(Doctor, LocalDate weekStart) List~Appointment~
+  +getAppointmentsBetween(LocalDate from, LocalDate to) List~Appointment~
+  +getAppointmentsFor(Patient) List~Appointment~
+}
+class AppointmentService {
+  -Object scheduleLock
+  +checkIn(Appointment) void
+  +startConsultation(Appointment) void
+  +complete(Appointment) void
+  +markNoShow(Appointment) void
+}
+
+%% ---------- Name-only boxes (other modules) ----------
+class Patient
+class Doctor
+class AppointmentRepository { <<interface>> }
+class PatientRepository { <<interface>> }
+class TransactionManager
+class IdGenerator { <<interface>> }
+
+%% ---------- Relationships ----------
+Appointment "*" --> "1" Patient
+Appointment "*" --> "1" Doctor
+Appointment "1" *-- "1" AppointmentState : current state
+Appointment ..> AppointmentStatus
+Appointment ..> TimeSlot : getSlot()
+Appointment ..> AppointmentStateFactory : initial and loaded state
+
+AppointmentState <|.. BaseAppointmentState
+BaseAppointmentState <|-- BookedState
+BaseAppointmentState <|-- CheckedInState
+BaseAppointmentState <|-- InProgressState
+BaseAppointmentState <|-- CompletedState
+BaseAppointmentState <|-- CancelledState
+BaseAppointmentState <|-- NoShowState
+BaseAppointmentState ..> InvalidStatusTransitionException : throws
+AppointmentStateFactory ..> AppointmentState : creates
+
+AppointmentOperations <|.. AppointmentService
+AppointmentService ..> Appointment
+AppointmentService ..> TimeSlot
+AppointmentService ..> AppointmentRepository
+AppointmentService ..> PatientRepository : patient must exist
+AppointmentService ..> IdGenerator
+AppointmentService ..> TransactionManager
+AppointmentService ..> PatientNotFoundException : throws
+AppointmentService ..> InactiveDoctorException : throws
+AppointmentService ..> OutsideWorkingHoursException : throws
+AppointmentService ..> SlotNotAvailableException : throws
+AppointmentService ..> InvalidDataException : throws
+
+note for AppointmentState "State pattern. Each state returns the NEXT state or throws. Appointment does: state = state.checkIn()"
+note for BaseAppointmentState "Default: every action throws InvalidStatusTransitionException, every can...() is false. Each concrete state overrides only what it allows"
+note for AppointmentStateFactory "Factory: builds the state object from the status text stored in appointments.txt. States are never serialized"
+note for Appointment "Allowed transitions:\nBOOKED to CHECKED_IN, CANCELLED, NO_SHOW\nCHECKED_IN to IN_PROGRESS, NO_SHOW\nIN_PROGRESS to COMPLETED\nCOMPLETED, CANCELLED, NO_SHOW are final\nreschedule only in BOOKED\noccupiesSlot() is false for CANCELLED and NO_SHOW"
+note for AppointmentService "book(): inside scheduleLock and one transaction. Checks patient exists, doctor active, doctor.isWorkingAt(), slot free. End time = start + doctor.appointmentDurationMinutes. checkIn, startConsultation, complete, markNoShow change the state and save. They are used by QueueService and ConsultationService, not by the GUI"
+note for TimeSlot "Calculated from the doctor's shifts and duration. Not saved in any file"

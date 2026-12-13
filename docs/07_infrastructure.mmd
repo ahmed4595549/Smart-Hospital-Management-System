@@ -1,0 +1,298 @@
+classDiagram
+direction TB
+%% MODULE 07 - INFRASTRUCTURE: repositories, persistence, validation, events, exceptions (revised)   Owner: Member 1
+
+%% ================= Repository interfaces (package repository) =================
+class Repository~T,ID~ {
+  <<interface>>
+  +save(T) void
+  +findById(ID) Optional~T~
+  +findAll() List~T~
+  +exists(ID) boolean
+}
+class PatientRepository {
+  <<interface>>
+  +findByPhone(String) Optional~Patient~
+  +search(PatientSearchCriteria) List~Patient~
+}
+class AppointmentRepository {
+  <<interface>>
+  +findByDoctorAndDate(Doctor, LocalDate) List~Appointment~
+  +findByPatient(Patient) List~Appointment~
+  +findBetween(LocalDate from, LocalDate to) List~Appointment~
+}
+class InvoiceRepository {
+  <<interface>>
+  +findByPatient(Patient) List~Invoice~
+  +findByConsultation(Consultation) Optional~Invoice~
+  +findUnpaid() List~Invoice~
+}
+class UserRepository {
+  <<interface>>
+  +findByUsername(String) Optional~User~
+}
+class DoctorRepository {
+  <<interface>>
+  +findByDepartment(Department) List~Doctor~
+}
+class DepartmentRepository {
+  <<interface>>
+  +findByName(String) Optional~Department~
+}
+class ConsultationRepository {
+  <<interface>>
+  +findByPatient(Patient) List~Consultation~
+  +findByAppointment(Appointment) Optional~Consultation~
+}
+class PrescriptionRepository {
+  <<interface>>
+  +findByConsultation(Consultation) Optional~Prescription~
+  +findByPatient(Patient) List~Prescription~
+  +findOpen() List~Prescription~
+  +saveDispenseRecord(DispenseRecord) void
+  +findDispenseRecords(Prescription) List~DispenseRecord~
+  +findDispenseRecordsByConsultation(Consultation) List~DispenseRecord~
+}
+class QueueRepository {
+  <<interface>>
+  +findByDate(LocalDate) List~QueueEntry~
+}
+class InventoryRepository {
+  <<interface>>
+  +load() Inventory
+  +save(Inventory) void
+}
+class PatientSearchCriteria {
+  -String name
+  -String patientId
+  -String phone
+  -Boolean activeOnly
+}
+
+%% ================= File implementations (package persistence) =================
+class FileRepository~T,ID~ {
+  <<abstract>>
+  -DataStore store
+  -EntitySerializer~T~ serializer
+  -Map~ID, T~ cache
+  #fileName() String
+  #header() String
+  #idOf(T) ID
+  #persist() void
+  +reload() void
+}
+class FilePatientRepository
+class FileAppointmentRepository
+class FileInvoiceRepository
+class FileUserRepository
+class FileDoctorRepository
+class FileDepartmentRepository
+class FileConsultationRepository
+class FilePrescriptionRepository
+class FileQueueRepository
+class FileInventoryRepository
+
+class EntitySerializer~T~ {
+  <<interface>>
+  +serialize(T) String
+  +deserialize(String) T
+}
+class PipeCodec {
+  +escape(String) String
+  +unescape(String) String
+  +split(String line) List~String~
+  +join(List~String~ fields) String
+  +joinList(List~String~) String
+  +splitList(String) List~String~
+}
+class PatientSerializer
+class AppointmentSerializer
+class InvoiceSerializer
+
+class DataStore {
+  <<interface>>
+  +readAll(String fileName) List~String~
+  +writeAll(String fileName, List~String~ lines) void
+  +snapshot() StoreSnapshot
+  +restore(StoreSnapshot) void
+  +writeJournal(StoreSnapshot) void
+  +readJournal() Optional~StoreSnapshot~
+  +clearJournal() void
+  +getLock() ReentrantLock
+}
+class FileDataStore {
+  -Path baseDirectory
+  -ReentrantLock storeLock
+  -writeToTempThenMove(Path, List~String~) void
+  -backup(Path) void
+  -recoverFromBackup(Path) void
+}
+class StoreSnapshot {
+  -Map~String, List~String~~ files
+}
+class TransactionalAction~T~ {
+  <<interface>>
+  +run() T
+}
+class TransactionManager {
+  -DataStore store
+  -List~FileRepository~ repositories
+  +register(FileRepository) void
+  +execute(TransactionalAction~T~) T
+  +recoverIfNeeded() void
+}
+class IdGenerator {
+  <<interface>>
+  +nextId(String prefix) String
+  +reconcile(String prefix, long highestUsed) void
+}
+class SequenceIdGenerator {
+  -DataStore store
+}
+
+%% ================= Validation =================
+class Validator~T~ {
+  <<interface>>
+  +validate(T) ValidationResult
+}
+class ValidationResult {
+  -List~String~ errors
+  +isValid() boolean
+  +addError(String) void
+  +getErrors() List~String~
+}
+
+%% ================= Events (Observer pattern) =================
+class Observer~E~ {
+  <<interface>>
+  +onEvent(E) void
+}
+class DomainEvent {
+  <<interface>>
+  +getTimestamp() LocalDateTime
+  +getDescription() String
+}
+class ActivityLog {
+  -int capacity
+  -List~ActivityEntry~ entries
+  +onEvent(DomainEvent) void
+  +getRecent(int) List~ActivityEntry~
+}
+class ActivityEntry {
+  -LocalDateTime time
+  -String description
+}
+
+%% ================= Exceptions =================
+class HospitalException {
+  <<exception>>
+}
+class BusinessRuleException
+class InactiveDoctorException
+class OutsideWorkingHoursException
+class SlotNotAvailableException
+class InvalidStatusTransitionException
+class InsufficientStockException
+class InvalidPaymentException
+class DuplicatePatientException
+class InvalidDataException {
+  -ValidationResult result
+}
+class EntityNotFoundException
+class PatientNotFoundException
+class UnauthorizedException
+class PersistenceException
+class StorageUnavailableException
+class DataCorruptionException
+class SaveFailedException
+
+%% ---------- Repository hierarchy ----------
+Repository <|-- PatientRepository
+Repository <|-- AppointmentRepository
+Repository <|-- InvoiceRepository
+Repository <|-- UserRepository
+Repository <|-- DoctorRepository
+Repository <|-- DepartmentRepository
+Repository <|-- ConsultationRepository
+Repository <|-- PrescriptionRepository
+Repository <|-- QueueRepository
+Repository <|.. FileRepository
+FileRepository <|-- FilePatientRepository
+FileRepository <|-- FileAppointmentRepository
+FileRepository <|-- FileInvoiceRepository
+FileRepository <|-- FileUserRepository
+FileRepository <|-- FileDoctorRepository
+FileRepository <|-- FileDepartmentRepository
+FileRepository <|-- FileConsultationRepository
+FileRepository <|-- FilePrescriptionRepository
+FileRepository <|-- FileQueueRepository
+PatientRepository <|.. FilePatientRepository
+AppointmentRepository <|.. FileAppointmentRepository
+InvoiceRepository <|.. FileInvoiceRepository
+UserRepository <|.. FileUserRepository
+DoctorRepository <|.. FileDoctorRepository
+DepartmentRepository <|.. FileDepartmentRepository
+ConsultationRepository <|.. FileConsultationRepository
+PrescriptionRepository <|.. FilePrescriptionRepository
+QueueRepository <|.. FileQueueRepository
+InventoryRepository <|.. FileInventoryRepository
+PatientRepository ..> PatientSearchCriteria
+
+%% ---------- Persistence ----------
+FileRepository --> DataStore
+FileRepository --> EntitySerializer
+FileInventoryRepository --> DataStore
+FileDoctorRepository ..> UserRepository : completes the Doctor objects
+FileAppointmentRepository ..> PatientRepository : resolves ids
+FileAppointmentRepository ..> DoctorRepository : resolves ids
+EntitySerializer <|.. PatientSerializer
+EntitySerializer <|.. AppointmentSerializer
+EntitySerializer <|.. InvoiceSerializer
+PatientSerializer ..> PipeCodec
+AppointmentSerializer ..> PipeCodec
+InvoiceSerializer ..> PipeCodec
+DataStore <|.. FileDataStore
+DataStore ..> StoreSnapshot
+TransactionManager --> DataStore
+TransactionManager ..> TransactionalAction
+TransactionManager o-- FileRepository : reloads after rollback
+TransactionManager ..> SaveFailedException : throws
+FileDataStore ..> StorageUnavailableException : throws
+FileDataStore ..> DataCorruptionException : throws
+FileDataStore ..> SaveFailedException : throws
+IdGenerator <|.. SequenceIdGenerator
+SequenceIdGenerator --> DataStore
+
+%% ---------- Events ----------
+ActivityLog ..|> Observer : observes DomainEvent
+ActivityLog "1" *-- "0..*" ActivityEntry
+
+%% ---------- Exceptions ----------
+InvalidDataException --> ValidationResult
+HospitalException <|-- BusinessRuleException
+HospitalException <|-- InvalidDataException
+HospitalException <|-- EntityNotFoundException
+HospitalException <|-- UnauthorizedException
+HospitalException <|-- PersistenceException
+BusinessRuleException <|-- InactiveDoctorException
+BusinessRuleException <|-- OutsideWorkingHoursException
+BusinessRuleException <|-- SlotNotAvailableException
+BusinessRuleException <|-- InvalidStatusTransitionException
+BusinessRuleException <|-- InsufficientStockException
+BusinessRuleException <|-- InvalidPaymentException
+BusinessRuleException <|-- DuplicatePatientException
+EntityNotFoundException <|-- PatientNotFoundException
+PersistenceException <|-- StorageUnavailableException
+PersistenceException <|-- DataCorruptionException
+PersistenceException <|-- SaveFailedException
+
+note for Repository "Dependency Inversion: services use these interfaces, only HospitalApp knows the File classes. No delete(): patients, doctors and users are deactivated, never removed"
+note for FileRepository "Loads the whole file into cache at startup and checks the header and every id reference. Any bad row stops startup with DataCorruptionException that names the file and line (fail fast, nothing skipped silently). save() rewrites the file through DataStore. Repositories of aggregates also write their child files in the same save(): Invoice (invoice_items, payments), Prescription (prescription_items, dispense_records), Consultation (vital_signs, test_requests), Doctor (doctors, doctor_shifts)"
+note for FileDoctorRepository "users.txt is written ONLY by FileUserRepository. It creates a Doctor with the common fields. FileDoctorRepository then fills specialty, fee, duration, department and schedule on the SAME object, and writes doctors.txt and doctor_shifts.txt. So there is one Doctor object per doctor"
+note for FileInventoryRepository "Not a FileRepository: load() builds one Inventory from medications.txt and stock.txt, save() writes both"
+note for PipeCodec "The only place that escapes the pipe, the backslash, the semicolon and line breaks. One serializer per row type uses it: Patient, User, Appointment, QueueEntry, Department, Doctor, DoctorShift, Consultation, VitalSigns, TestRequest, Prescription, PrescriptionItem, DispenseRecord, Medication, StockItem, Invoice, InvoiceItem, Payment"
+note for FileDataStore "writeAll: temp file, keep .bak, then move. All access goes through one ReentrantLock. readAll: if a file is damaged it tries the .bak, else DataCorruptionException"
+note for TransactionManager "execute(): takes the store lock (reentrant, so a nested call joins the outer transaction), writes the journal (snapshot of all files), runs the action, clears the journal. If the action fails: store.restore(snapshot), reload the registered repositories, then rethrow the business exception, or throw SaveFailedException for storage errors. recoverIfNeeded(): if a journal is left over after a crash, restore it. Called once by HospitalApp before anything else"
+note for SequenceIdGenerator "nextId reads and writes counters.txt under the store lock and returns the id only after the write succeeded. reconcile() raises a counter that is behind the highest id found in the data files (called by each repository when it loads)"
+note for ActivityLog "Observer pattern. Keeps the last N events in memory only (lost on restart). It listens to queue, inventory and billing events"
+note for HospitalException "Checked exception. Messages are user safe. Technical details go to the log"

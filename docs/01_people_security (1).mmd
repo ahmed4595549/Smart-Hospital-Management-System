@@ -1,0 +1,212 @@
+classDiagram
+direction TB
+%% MODULE 01 - PEOPLE AND SECURITY (revised)   Owner: Member 2
+
+%% ---------- Entities ----------
+class Person {
+  <<abstract>>
+  #String id
+  #String fullName
+  #String phone
+  #String address
+  #LocalDate dateOfBirth
+  +getAge() int
+}
+class Patient {
+  -String emergencyContactName
+  -String emergencyContactPhone
+  -List~String~ allergies
+  -boolean active
+  -LocalDateTime registeredAt
+  +updateContactInfo(String phone, String address) void
+  +deactivate() void
+  +activate() void
+}
+class User {
+  <<abstract>>
+  -String username
+  -String passwordHash
+  -boolean active
+  +getRole()* Role
+  +hasPermission(Permission) boolean
+}
+class Administrator
+class Receptionist
+class Pharmacist
+class Accountant
+class Doctor {
+  -String specialty
+  -BigDecimal consultationFee
+  -int appointmentDurationMinutes
+  +isWorkingAt(DayOfWeek, LocalTime start, LocalTime end) boolean
+}
+class Role {
+  <<enumeration>>
+  ADMINISTRATOR
+  RECEPTIONIST
+  DOCTOR
+  PHARMACIST
+  ACCOUNTANT
+  +getPermissions() Set~Permission~
+}
+class Permission {
+  <<enumeration>>
+  MANAGE_USERS
+  MANAGE_DEPARTMENTS
+  MANAGE_DOCTORS
+  REGISTER_PATIENT
+  VIEW_PATIENTS
+  BOOK_APPOINTMENT
+  VIEW_SCHEDULES
+  MANAGE_QUEUE
+  VIEW_QUEUE
+  CONSULT_PATIENT
+  PRESCRIBE
+  DISPENSE_MEDICATION
+  MANAGE_INVENTORY
+  GENERATE_INVOICE
+  RECORD_PAYMENT
+  VIEW_DASHBOARD
+  VIEW_REPORTS
+}
+class Department {
+  -String id
+  -String name
+  -boolean active
+  +rename(String) void
+  +deactivate() void
+}
+class WorkingSchedule {
+  -Map~DayOfWeek, List~WorkingShift~~ shifts
+  +addShift(DayOfWeek, WorkingShift) void
+  +isWithinWorkingHours(DayOfWeek, LocalTime start, LocalTime end) boolean
+  +getShifts(DayOfWeek) List~WorkingShift~
+}
+class WorkingShift {
+  -LocalTime start
+  -LocalTime end
+  +contains(LocalTime start, LocalTime end) boolean
+}
+
+%% ---------- Services ----------
+class PatientOperations {
+  <<interface>>
+  +register(Patient) void
+  +update(Patient) void
+  +deactivate(Patient) void
+  +getById(String id) Patient
+  +search(PatientSearchCriteria) List~Patient~
+}
+class PatientService
+class DoctorService {
+  +addDoctor(Doctor, String rawPassword) void
+  +editDoctor(Doctor) void
+  +deactivateDoctor(Doctor) void
+  +setSchedule(Doctor, WorkingSchedule) void
+  +getAllDoctors() List~Doctor~
+  +getDoctorsByDepartment(Department) List~Doctor~
+}
+class DepartmentService {
+  +addDepartment(String name) Department
+  +renameDepartment(Department, String) void
+  +deactivateDepartment(Department) void
+  +getAllDepartments() List~Department~
+}
+class UserService {
+  +createUser(User, String rawPassword) void
+  +updateUser(User) void
+  +deactivateUser(User) void
+  +resetPassword(User, String rawPassword) void
+  +getAllUsers() List~User~
+}
+class PatientValidator
+
+%% ---------- Security ----------
+class PasswordHasher {
+  +hash(String rawPassword) String
+  +verify(String rawPassword, String storedHash) boolean
+}
+class AuthService {
+  +login(String username, String rawPassword) Session
+}
+class Session {
+  -User user
+  -LocalDateTime loginTime
+  +getUser() User
+  +getRole() Role
+  +can(Permission) boolean
+  +require(Permission) void
+}
+class AuthorizedPatientService
+class AuthorizedAppointmentService
+class AuthorizedBillingService
+class AuthorizedDispensingService
+
+%% ---------- Name-only boxes (defined in other modules) ----------
+class AppointmentOperations { <<interface>> }
+class BillingOperations { <<interface>> }
+class DispensingOperations { <<interface>> }
+
+%% ---------- Inheritance ----------
+Person <|-- Patient
+Person <|-- User
+User <|-- Administrator
+User <|-- Receptionist
+User <|-- Pharmacist
+User <|-- Accountant
+User <|-- Doctor
+
+%% ---------- Structure ----------
+Doctor "1" *-- "1" WorkingSchedule : owns
+WorkingSchedule "1" *-- "0..*" WorkingShift : owns
+Doctor "*" --> "1" Department : works in
+User ..> Role : getRole()
+Role ..> Permission : grants
+Session "1" --> "1" User
+
+%% ---------- Interface realization (Proxy pattern) ----------
+PatientOperations <|.. PatientService
+PatientOperations <|.. AuthorizedPatientService
+AppointmentOperations <|.. AuthorizedAppointmentService
+BillingOperations <|.. AuthorizedBillingService
+DispensingOperations <|.. AuthorizedDispensingService
+AuthorizedPatientService --> PatientOperations : delegates to
+AuthorizedAppointmentService --> AppointmentOperations : delegates to
+AuthorizedBillingService --> BillingOperations : delegates to
+AuthorizedDispensingService --> DispensingOperations : delegates to
+AuthorizedPatientService --> Session : checks
+AuthorizedAppointmentService --> Session : checks
+AuthorizedBillingService --> Session : checks
+AuthorizedDispensingService --> Session : checks
+Validator <|.. PatientValidator : validates Patient
+
+%% ---------- Dependencies ----------
+AuthService ..> UserRepository
+AuthService ..> PasswordHasher
+AuthService ..> Session : creates
+Session ..> Permission
+Session ..> UnauthorizedException : require() throws
+AuthService ..> UnauthorizedException : bad login
+UserService ..> UserRepository
+UserService ..> PasswordHasher
+UserService ..> IdGenerator
+UserService ..> InvalidDataException
+DoctorService ..> UserService : creates login account
+DoctorService ..> DoctorRepository
+DoctorService ..> DepartmentRepository
+DepartmentService ..> DepartmentRepository
+PatientService ..> PatientRepository
+PatientService ..> PatientValidator
+PatientService ..> IdGenerator
+PatientService ..> InvalidDataException
+PatientService ..> DuplicatePatientException
+PatientService ..> PatientNotFoundException
+PatientOperations ..> PatientSearchCriteria
+
+note for Person "Patient and User both are persons, so they share id, name, phone, address, DOB"
+note for User "One subclass per role (PDF section 3). passwordHash is PBKDF2 hash, never plaintext. File stores the role name, serializer builds the right subclass"
+note for Doctor "Doctor row = users.txt (as User) + doctors.txt. Department kept as a reference, stored as departmentId"
+note for WorkingShift "contains() is inclusive: booking exactly at shift start or end is allowed"
+note for AuthorizedPatientService "Proxy pattern: session.require(permission), then delegate. Same for the other 3 proxies. Created by HospitalFacade after login"
+note for Session "Immutable. Role comes from the logged-in User, never from the GUI"
+note for PasswordHasher "Wraps JDK PBKDF2WithHmacSHA256, random salt, stored as one string. Not our own algorithm"

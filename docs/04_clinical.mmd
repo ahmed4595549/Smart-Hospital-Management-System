@@ -1,0 +1,148 @@
+classDiagram
+direction TB
+%% MODULE 04 - CLINICAL: consultation, medical record, prescription (revised)   Owner: Member 3
+
+%% ---------- Entities ----------
+class Consultation {
+  -String id
+  -Patient patient
+  -Doctor doctor
+  -Appointment appointment
+  -LocalDateTime startedAt
+  -LocalDateTime completedAt
+  -String symptoms
+  -String diagnosis
+  -String notes
+  -boolean completed
+  +updateFindings(String symptoms, String diagnosis, String notes) void
+  +recordVitals(VitalSigns) void
+  +addTest(TestRequest) void
+  +complete() void
+  +isCompleted() boolean
+}
+class VitalSigns {
+  -int systolicBP
+  -int diastolicBP
+  -int heartRate
+  -double temperatureC
+  -int oxygenSaturation
+}
+class TestRequest {
+  -String id
+  -String testName
+  -BigDecimal price
+  -LocalDateTime requestedAt
+  -TestStatus status
+  -String result
+  +recordResult(String) void
+}
+class TestStatus {
+  <<enumeration>>
+  REQUESTED
+  COMPLETED
+}
+class MedicalRecord {
+  -Patient patient
+  -List~Consultation~ consultations
+  -List~Prescription~ prescriptions
+  +getConsultations() List~Consultation~
+  +getPrescriptions() List~Prescription~
+  +getDiagnosisHistory() List~String~
+}
+class Prescription {
+  -String id
+  -Consultation consultation
+  -LocalDate issuedDate
+  -PrescriptionStatus status
+  -String rejectionReason
+  +addItem(PrescriptionItem) void
+  +getItems() List~PrescriptionItem~
+  +recordDispensed(PrescriptionItem, int quantity) void
+  +reject(String reason) void
+  +isOpen() boolean
+  -refreshStatus() void
+}
+class PrescriptionItem {
+  -String dosage
+  -String frequency
+  -int durationDays
+  -String instructions
+  -int quantityPrescribed
+  -int quantityDispensed
+  +getRemainingQuantity() int
+  +isFullyDispensed() boolean
+  ~addDispensed(int) void
+}
+class PrescriptionStatus {
+  <<enumeration>>
+  PENDING
+  PARTIALLY_DISPENSED
+  DISPENSED
+  REJECTED
+}
+
+%% ---------- Service and validators ----------
+class ConsultationService {
+  +startConsultation(Appointment) Consultation
+  +saveFindings(Consultation, String symptoms, String diagnosis, String notes) void
+  +saveVitals(Consultation, VitalSigns) void
+  +requestTest(Consultation, String testName, BigDecimal price) TestRequest
+  +recordTestResult(Consultation, TestRequest, String result) void
+  +prescribe(Consultation, List~PrescriptionItem~) Prescription
+  +completeConsultation(Consultation) void
+  +getPatientHistory(Patient) MedicalRecord
+}
+class VitalSignsValidator
+class PrescriptionValidator
+
+%% ---------- Name-only boxes (other modules) ----------
+class Patient
+class Doctor
+class Appointment
+class Medication
+class QueueService
+class ConsultationRepository { <<interface>> }
+class PrescriptionRepository { <<interface>> }
+class IdGenerator { <<interface>> }
+class TransactionManager
+class Validator~T~ { <<interface>> }
+
+%% ---------- Relationships ----------
+MedicalRecord "1" --> "1" Patient : belongs to
+MedicalRecord "1" o-- "0..*" Consultation
+MedicalRecord "1" o-- "0..*" Prescription
+Consultation "*" --> "1" Patient
+Consultation "*" --> "1" Doctor
+Consultation "0..1" --> "1" Appointment
+Consultation "1" *-- "0..1" VitalSigns
+Consultation "1" *-- "0..*" TestRequest
+TestRequest --> TestStatus
+
+Prescription "0..1" --> "1" Consultation : issued in
+Prescription "1" *-- "1..*" PrescriptionItem
+Prescription --> PrescriptionStatus
+PrescriptionItem "*" --> "1" Medication
+Prescription ..> BusinessRuleException : throws
+Consultation ..> BusinessRuleException : edit after complete
+
+Validator <|.. VitalSignsValidator : validates VitalSigns
+Validator <|.. PrescriptionValidator : validates Prescription
+
+ConsultationService ..> Consultation
+ConsultationService ..> Prescription
+ConsultationService ..> MedicalRecord : builds
+ConsultationService ..> QueueService : start and finish visit
+ConsultationService ..> VitalSignsValidator
+ConsultationService ..> PrescriptionValidator
+ConsultationService ..> ConsultationRepository
+ConsultationService ..> PrescriptionRepository
+ConsultationService ..> IdGenerator
+ConsultationService ..> TransactionManager
+ConsultationService ..> InvalidDataException : throws
+ConsultationService ..> BusinessRuleException : throws
+
+note for MedicalRecord "Not saved in any file. A read-only view that ConsultationService builds from the patient's saved consultations and prescriptions. Aggregation: they exist without it"
+note for Consultation "patient and doctor are copied from the appointment so history can be searched by patient. File: consultations.txt. VitalSigns and TestRequest have their own files, linked by consultationId, saved together with the consultation"
+note for Prescription "Separate file and repository because the pharmacy changes it later. Status:\nPENDING to PARTIALLY_DISPENSED to DISPENSED, or PENDING to REJECTED (only if nothing was dispensed). recordDispensed updates the item and recalculates status. isOpen() = PENDING or PARTIALLY_DISPENSED"
+note for PrescriptionItem "addDispensed is package-private: only Prescription changes the quantity, so the status can never be forgotten. More than prescribed throws BusinessRuleException"
+note for ConsultationService "startConsultation: queueService.startConsultation(appointment) then create Consultation. completeConsultation: diagnosis required, consultation.complete(), queueService.finishConsultation, save, all in ONE transaction. Only one prescription per consultation. Nothing can be edited after completion"
