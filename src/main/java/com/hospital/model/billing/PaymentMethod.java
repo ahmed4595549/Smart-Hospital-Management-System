@@ -1,1 +1,4 @@
-package com.hospital.model.billing; public enum PaymentMethod { CASH, CARD, TRANSFER }
+package com.hospital.model.billing;
+public enum PaymentMethod {
+    CASH, CARD, TRANSFER
+}
