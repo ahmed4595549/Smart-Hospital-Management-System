@@ -1,7 +1,6 @@
 // TEMP CONTRACT STUB (owned by Member 1). If Member 1 already pushed this file, delete this one and keep theirs.
 package com.hospital.gui.component;
 
-import com.hospital.gui.Theme;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;

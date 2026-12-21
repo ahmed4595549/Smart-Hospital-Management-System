@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import java.util.regex.Pattern;
 
 /** Form-level checks for a patient. Business rules (duplicates) are checked by PatientService. */
-public class PatientValidator implements Validator<Patient> {
+public class PatientValidator {
     public static final String PHONE_MESSAGE = "The phone number must contain 11 digits and start with 01.";
     private static final Pattern PHONE = Pattern.compile("^01\\d{9}$");
     private static final LocalDate OLDEST_BIRTH_DATE = LocalDate.of(1900, 1, 1);

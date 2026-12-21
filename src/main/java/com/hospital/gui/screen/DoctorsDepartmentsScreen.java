@@ -1,7 +1,5 @@
 package com.hospital.gui.screen;
 
-import com.hospital.gui.Notifier;
-import com.hospital.gui.Theme;
 import com.hospital.gui.component.EmptyStateTable;
 import com.hospital.gui.component.FormField;
 import com.hospital.gui.component.StyledButton;

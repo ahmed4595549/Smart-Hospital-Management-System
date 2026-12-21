@@ -1,8 +1,5 @@
 package com.hospital.gui.screen;
 
-import com.hospital.gui.ErrorHandler;
-import com.hospital.gui.Notifier;
-import com.hospital.gui.Theme;
 import com.hospital.gui.component.StyledButton;
 import com.hospital.gui.table.StatusCellRenderer;
 import com.hospital.service.facade.HospitalFacade;

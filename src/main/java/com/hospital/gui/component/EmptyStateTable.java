@@ -1,6 +1,5 @@
 package com.hospital.gui.component;
 
-import com.hospital.gui.Theme;
 import java.awt.Graphics;
 import javax.swing.JTable;
 import javax.swing.table.TableModel;
