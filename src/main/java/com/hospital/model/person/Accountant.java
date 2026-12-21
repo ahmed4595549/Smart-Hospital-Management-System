@@ -1,4 +1,12 @@
 package com.hospital.model.person;
 
-public record Accountant(String id, String fullName) {
-}
+import java.time.LocalDate;
+
+public class Accountant extends User {
+    public Accountant(String id, String fullName, String phone, String address, LocalDate dateOfBirth,
+                      String username, String passwordHash, boolean active) {
+        super(id, fullName, phone, address, dateOfBirth, username, passwordHash, active);
+    }
+
+    @Override
+    public Role getRole() { return Role.ACCOUNTANT; }
