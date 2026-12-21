@@ -15,16 +15,16 @@ public interface AppointmentOperations {
     void reschedule(Appointment appointment, LocalDate newDate, LocalTime newStart) throws HospitalException;
     // FOR THE BOOKED ONE
     void cancel(Appointment appointment) throws HospitalException;
-    List<TimeSlot> getAvailableSlots(Doctor doctor, LocalDate date);
+    List<TimeSlot> getAvailableSlots(Doctor doctor, LocalDate date) throws HospitalException;
 
     // FOR  one doctore all slotes
-    List<Appointment> getDoctorSchedule(Doctor doctor, LocalDate date);
+    List<Appointment> getDoctorSchedule(Doctor doctor, LocalDate date) throws HospitalException;
 // that occupied only
-    List<Appointment> getWeeklySchedule(Doctor doctor, LocalDate weekStart);
+    List<Appointment> getWeeklySchedule(Doctor doctor, LocalDate weekStart) throws HospitalException;
   //   the doctor  appointments for seven days
-    List<Appointment> getAppointmentsBetween(LocalDate from, LocalDate to);
+    List<Appointment> getAppointmentsBetween(LocalDate from, LocalDate to) throws HospitalException;
 
-    List<Appointment> getAppointmentsFor(Patient patient);
+    List<Appointment> getAppointmentsFor(Patient patient) throws HospitalException;
 
 
 }

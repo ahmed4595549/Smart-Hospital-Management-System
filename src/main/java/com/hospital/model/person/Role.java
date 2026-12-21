@@ -17,10 +17,11 @@ public enum Role {
                         Permission.MANAGE_DOCTORS, Permission.VIEW_DASHBOARD, Permission.VIEW_REPORTS);
             case RECEPTIONIST:
                 return EnumSet.of(Permission.REGISTER_PATIENT, Permission.BOOK_APPOINTMENT,
-                        Permission.MANAGE_QUEUE, Permission.VIEW_QUEUE);
+                        Permission.MANAGE_QUEUE, Permission.VIEW_QUEUE,
+                        Permission.VIEW_PATIENTS, Permission.VIEW_SCHEDULES);
             case DOCTOR:
                 return EnumSet.of(Permission.VIEW_QUEUE, Permission.MANAGE_QUEUE,
-                        Permission.CONSULT_PATIENT, Permission.PRESCRIBE);
+                        Permission.CONSULT_PATIENT, Permission.PRESCRIBE, Permission.VIEW_SCHEDULES);
             case PHARMACIST:
                 return EnumSet.of(Permission.DISPENSE_MEDICATION, Permission.MANAGE_INVENTORY);
             case ACCOUNTANT:

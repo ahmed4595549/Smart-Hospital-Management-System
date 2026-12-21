@@ -10,4 +10,5 @@ import java.util.List;
 public interface AppointmentRepository extends Repository<Appointment, String> {
     List<Appointment> findByDoctorAndDate(Doctor doctor, LocalDate date) throws PersistenceException;
     List<Appointment> findByPatient(Patient patient) throws PersistenceException;
+    List<Appointment> findBetween(LocalDate from, LocalDate to) throws PersistenceException;
 }
