@@ -1,0 +1,27 @@
+sequenceDiagram
+    actor Pharmacist
+    participant Screen as PharmacyScreen
+    participant Facade as HospitalFacade
+    participant Service as DispensingService
+    participant Inventory
+    participant Prescription
+    participant Repository as DispenseRecordRepository
+
+    Pharmacist->>Screen: Select prescription and quantity
+    Screen->>Facade: dispenseItem(prescription, item, quantity)
+    Facade->>Facade: require DISPENSE_MEDICATION permission
+    Facade->>Service: dispenseItem(...)
+    Service->>Service: Validate open prescription and quantity
+    Service->>Inventory: Check and deduct available stock
+    alt insufficient stock
+        Inventory-->>Service: InsufficientStockException
+        Service-->>Facade: propagate business error
+        Facade-->>Screen: show clear error
+    else stock available
+        Inventory-->>Service: stock deducted
+        Service->>Prescription: recordDispensed(item, quantity)
+        Service->>Repository: save dispense record
+        Repository-->>Service: saved
+        Service-->>Facade: DispenseRecord
+        Facade-->>Screen: show success and refresh stock
+    end
