@@ -5,7 +5,6 @@ import com.hospital.exception.BusinessRuleException;
 import com.hospital.exception.EntityNotFoundException;
 import com.hospital.exception.HospitalException;
 import com.hospital.exception.InvalidDataException;
-import com.hospital.model.person.Role;
 import com.hospital.model.person.User;
 import com.hospital.persistence.IdGenerator;
 import com.hospital.repository.UserRepository;

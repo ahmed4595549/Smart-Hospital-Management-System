@@ -9,7 +9,6 @@ import com.hospital.gui.component.FormField;
 import com.hospital.gui.component.StyledButton;
 import com.hospital.gui.table.QueueTableModel;
 import com.hospital.model.person.Doctor;
-import com.hospital.model.person.Permission;
 import com.hospital.model.queue.QueueEntry;
 import com.hospital.model.queue.QueueStatus;
 import com.hospital.service.facade.HospitalFacade;

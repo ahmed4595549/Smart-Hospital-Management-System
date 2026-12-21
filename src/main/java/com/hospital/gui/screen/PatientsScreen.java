@@ -9,7 +9,6 @@ import com.hospital.gui.component.StyledButton;
 import com.hospital.gui.table.AppointmentTableModel;
 import com.hospital.gui.table.PatientTableModel;
 import com.hospital.model.person.Patient;
-import com.hospital.model.person.Permission;
 import com.hospital.repository.PatientSearchCriteria;
 import com.hospital.service.facade.HospitalFacade;
 import com.hospital.validation.PatientValidator;

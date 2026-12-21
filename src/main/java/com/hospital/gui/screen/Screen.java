@@ -1,7 +1,6 @@
 // TEMP CONTRACT STUB (owned by Member 1). If Member 1 already pushed this file, delete this one and keep theirs.
 package com.hospital.gui.screen;
 
-import com.hospital.model.person.Permission;
 import javax.swing.JPanel;
 
 /** One screen of the application. MainFrame shows them with a CardLayout. */
