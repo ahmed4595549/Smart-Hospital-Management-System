@@ -1,30 +1,34 @@
-// TEMP CONTRACT STUB (owned by Member 1). If Member 1 already pushed this file, delete this one and keep theirs.
 package com.hospital.gui;
 
-import com.hospital.exception.HospitalException;
-import com.hospital.exception.PersistenceException;
+import com.hospital.exception.*;
 import java.awt.Component;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
-/** The single place that turns an exception into a message for the user. No business rules here. */
-public class ErrorHandler {
-    private static final Logger LOG = Logger.getLogger(ErrorHandler.class.getName());
-    private final Notifier notifier;
-
-    public ErrorHandler(Notifier notifier) {
-        this.notifier = notifier;
+public final class ErrorHandler {
+    private ErrorHandler() {
     }
 
-    public void handle(Component parent, Exception exception) {
-        if (exception instanceof PersistenceException) {
-            LOG.log(Level.SEVERE, "Storage problem", exception);
-            notifier.showError(exception.getMessage());
-        } else if (exception instanceof HospitalException) {
-            notifier.showWarning(exception.getMessage());
+    public static void handle(Component parent, Exception exception) {
+        handleWithNotifier(new SwingNotifier(parent), exception);
+    }
+
+    public static void handleWithNotifier(Notifier notifier, Exception exception) {
+        if (exception instanceof DataCorruptionException) {
+            notifier.showError("Stored data is invalid. Please contact the administrator.");
+        } else if (exception instanceof SaveFailedException) {
+            notifier.showError("The changes could not be saved. Please try again.");
+        } else if (exception instanceof PersistenceException) {
+            notifier.showError("Stored data could not be accessed. Please contact the administrator.");
+        } else if (exception instanceof UnauthorizedException) {
+            notifier.showWarning("Your role is not allowed to perform this operation.");
+        } else if (exception instanceof BusinessRuleException || exception instanceof InvalidDataException
+                || exception instanceof EntityNotFoundException) {
+            String message = exception.getMessage();
+            if (message == null || message.isBlank()) {
+                message = "Please check the requested operation and try again.";
+            }
+            notifier.showWarning(message);
         } else {
-            LOG.log(Level.SEVERE, "Unexpected error", exception);
-            notifier.showError("Something went wrong. Please try again.");
+            notifier.showError("An unexpected error occurred. Please contact the administrator.");
         }
     }
 }
